@@ -102,6 +102,11 @@ class STAppMessages:
     Component async_setup is registering async service: '%s'
     """
 
+    MSG_SERVICE_REQUEST_REGISTER_ADMIN:str = "Component async_setup is registering async administrator service: '%s'"
+    """
+    Component async_setup is registering async administrator service: '%s'
+    """
+
     MSG_SERVICE_REQUEST_UNKNOWN:str = "Service request '%s' was not recognized by the '%s' method"
     """
     Service request '%s' was not recognized by the '%s' method

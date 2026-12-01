@@ -37,6 +37,11 @@
       "default": "Successfully authenticated with Spotify."
     }
   },
+  "exceptions": {
+    "no_access_to_path": {
+      "message": "File path `{filename}` cannot be accessed; `allowlist_external_dirs` may need to be adjusted in `configuration.yaml`."
+    }
+  },
   "options": {
     "step": {
       "01_options_basic": {

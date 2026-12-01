@@ -27,6 +27,7 @@ from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady,
 from homeassistant.helpers import config_validation as cv, entity_registry as er
 from homeassistant.helpers.config_entry_oauth2_flow import (OAuth2Session, async_get_config_entry_implementation)
 from homeassistant.helpers.issue_registry import IssueSeverity, async_create_issue
+from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.helpers.typing import ConfigType
 
 from .appmessages import STAppMessages
@@ -1308,6 +1309,33 @@ def _trace_LogTextFile(filePath: str, title: str) -> None:
     _logsi.LogTextFile(SILevel.Verbose, title, filePath)
 
 
+def _validate_path_access(hass: HomeAssistant, filePath: str) -> None:
+    """
+    Verifies that the specified file path is allowed to be accessed via a call to 
+    the `hass.config.is_allowed_path` method.  
+    
+    This will ensure that the specified path is listed in the `allowlist_external_dirs`
+    in the HA `configuration.yaml`.
+    
+    Args:
+        hass (HomeAssistant):
+            HA object.
+        filePath (str):
+            Fully-qualified file path to access.
+    """
+    # validations.
+    if ((filePath is None) or (filePath == "")):
+        return 
+
+    # ensure path is allowed; if not, then it's an exception.
+    if not hass.config.is_allowed_path(filePath):
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="no_access_to_path",
+            translation_placeholders={"filename": filePath},
+        )
+
+
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """
     Set up the component.
@@ -1428,6 +1456,12 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                     image_url = service.data.get("image_url")
                     output_path = service.data.get("output_path")
                     _logsi.LogVerbose(STAppMessages.MSG_SERVICE_EXECUTE % (service.service, entity.name))
+
+                    # validations.
+                    await hass.async_add_executor_job(
+                        _validate_path_access, hass, output_path
+                    )
+
                     await hass.async_add_executor_job(entity.service_spotify_get_cover_image_file, image_url, output_path)
 
                 elif service.service == SERVICE_SPOTIFY_PLAYER_MEDIA_PAUSE:
@@ -1559,6 +1593,12 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                     collaborative = service.data.get("collaborative")
                     image_path = service.data.get("image_path")
                     _logsi.LogVerbose(STAppMessages.MSG_SERVICE_EXECUTE % (service.service, entity.name))
+
+                    # validations.
+                    await hass.async_add_executor_job(
+                        _validate_path_access, hass, image_path
+                    )
+
                     await hass.async_add_executor_job(entity.service_spotify_playlist_change, playlist_id, name, description, public, collaborative, image_path)
                     
                 elif service.service == SERVICE_SPOTIFY_PLAYLIST_COVER_IMAGE_ADD:
@@ -1567,6 +1607,12 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                     playlist_id = service.data.get("playlist_id")
                     image_path = service.data.get("image_path")
                     _logsi.LogVerbose(STAppMessages.MSG_SERVICE_EXECUTE % (service.service, entity.name))
+
+                    # validations.
+                    await hass.async_add_executor_job(
+                        _validate_path_access, hass, image_path
+                    )
+
                     await hass.async_add_executor_job(entity.service_spotify_playlist_cover_image_add, playlist_id, image_path)
 
                 elif service.service == SERVICE_SPOTIFY_REMOVE_ALBUM_FAVORITES:
@@ -2020,6 +2066,18 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                     brightness_filter_high = service.data.get("brightness_filter_high")
                     hue_distance_filter = service.data.get("hue_distance_filter")
                     _logsi.LogVerbose(STAppMessages.MSG_SERVICE_EXECUTE % (service.service, entity.name))
+
+                    # validations.
+                    if isinstance(image_source,str):
+                        # only validate local file system image sources (ignore urls).
+                        image_source_compare:str = image_source.lower()
+                        if (image_source_compare.startswith("http:")) or (image_source_compare.startswith("https:")):
+                            pass
+                        else:
+                            await hass.async_add_executor_job(
+                                _validate_path_access, hass, image_source
+                            )
+
                     response = await hass.async_add_executor_job(entity.service_spotify_get_image_palette_colors, image_source, color_count, color_quality, brightness_filter_low, brightness_filter_high, hue_distance_filter)
 
                 elif service.service == SERVICE_SPOTIFY_GET_IMAGE_VIBRANT_COLORS:
@@ -2029,6 +2087,18 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                     color_count = service.data.get("color_count")
                     color_quality = service.data.get("color_quality")
                     _logsi.LogVerbose(STAppMessages.MSG_SERVICE_EXECUTE % (service.service, entity.name))
+
+                    # validations.
+                    if isinstance(image_source,str):
+                        # only validate local file system image sources (ignore urls).
+                        image_source_compare:str = image_source.lower()
+                        if (image_source_compare.startswith("http:")) or (image_source_compare.startswith("https:")):
+                            pass
+                        else:
+                            await hass.async_add_executor_job(
+                                _validate_path_access, hass, image_source
+                            )
+
                     response = await hass.async_add_executor_job(entity.service_spotify_get_image_vibrant_colors, image_source, color_count, color_quality)
 
                 elif service.service == SERVICE_SPOTIFY_GET_PLAYER_DEVICES:
@@ -2342,6 +2412,12 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                     collaborative = service.data.get("collaborative")
                     image_path = service.data.get("image_path")
                     _logsi.LogVerbose(STAppMessages.MSG_SERVICE_EXECUTE % (service.service, entity.name))
+
+                    # validations.
+                    await hass.async_add_executor_job(
+                        _validate_path_access, hass, image_path
+                    )
+
                     response = await hass.async_add_executor_job(entity.service_spotify_playlist_create, user_id, name, description, public, collaborative, image_path)
                     
                 elif service.service == SERVICE_SPOTIFY_PLAYLIST_ITEMS_REMOVE:
@@ -2572,7 +2648,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                     config_entries = await hass.async_add_executor_job(_get_file_contents_json, os.path.join(storage_dir, "core.config_entries"), "Core Config Entries")
                     entity_registry = await hass.async_add_executor_job(_get_file_contents_json, os.path.join(storage_dir, "core.entity_registry"), "Core Entity Registry")
 
-                except Exception as e:
+                except Exception as ex:
 
                     # log exception, but not to system logger as HA will take care of it.
                     _logsi.LogException("AppCred Mapper - Error reading storage files: %s" % (str(ex)), ex, logToSystemLogger=False)
@@ -3774,8 +3850,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             supports_response=SupportsResponse.NONE,
         )
 
-        _logsi.LogObject(SILevel.Verbose, STAppMessages.MSG_SERVICE_REQUEST_REGISTER % SERVICE_LIST_APPLICATION_CREDENTIAL_MAPPPINGS, SERVICE_LIST_APPLICATION_CREDENTIAL_MAPPPINGS_SCHEMA)
-        hass.services.async_register(
+        _logsi.LogObject(SILevel.Verbose, STAppMessages.MSG_SERVICE_REQUEST_REGISTER_ADMIN % SERVICE_LIST_APPLICATION_CREDENTIAL_MAPPPINGS, SERVICE_LIST_APPLICATION_CREDENTIAL_MAPPPINGS_SCHEMA)
+        async_register_admin_service(
+            hass,
             DOMAIN,
             SERVICE_LIST_APPLICATION_CREDENTIAL_MAPPPINGS,
             service_list_application_credential_mappings,

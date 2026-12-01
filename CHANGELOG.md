@@ -6,6 +6,14 @@ Change are listed in reverse chronological order (newest to oldest).
 
 <span class="changelog">
 
+###### [ 1.0.226 ] - 2026/12/01
+
+  * Updated `browse_media` module to remove unsafe `pickle` library calls when serializing / deserializing Category objects.  JSON is now used instead of pickle.  Thanks to `Frenck`, `John Alexandersson` and `guccilive` for the identifying this security concern (and for the Pull Request).
+  * Updated `list_application_credential_mappings` service to be registered as an administrator-only service - only HA Administrator accounts may execute this service.
+  * Updated `get_cover_image_file`, `playlist_change`, `playlist_cover_image_add`, and `playlist_create` services to verify the image paths have the required access (via `allowlist_external_dirs` in `configuration.yaml`).  Thanks to `Frenck` and `John Alexandersson` for the identifying this security concern.
+  * Updated `get_image_palette_colors` and `get_image_vibrant_colors` services to verify image sources have the required access (via `allowlist_external_dirs` in `configuration.yaml`) for file system paths.  Thanks to `John Alexandersson` for the identifying this security concern.
+  * Updated `spotifywebapipython` package requirement to `spotifywebapipython>=1.0.299`.  
+
 ###### [ 1.0.225 ] - 2026/10/29
 
   * Updated `spotifywebapipython` package requirement to `spotifywebapipython>=1.0.297`.  
