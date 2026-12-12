@@ -6,6 +6,16 @@ Change are listed in reverse chronological order (newest to oldest).
 
 <span class="changelog">
 
+###### [ 1.0.227 ] - 2026/12/11
+
+  * Updated `spotifywebapipython` package requirement to `spotifywebapipython>=1.0.301`.  
+  * Added `SpotifyConnectStatePlayer` class to the underlying library that supports Spotify Connect devices via the Spotify internal "connect-state" API, which can be used for devices that the Spotify Web API marks as restricted (e.g. Sonos) so that playback is started as a real Spotify Connect session (visible and controllable from the Spotify apps).  It also removes the playing of content using the Sonos Local Queue.  Please refer to the [Spotify Desktop Player Authentication Configuration](https://github.com/thlucas1/homeassistantcomponent_spotifyplus/wiki/Device-Configuration-Options#spotify-desktop-player-authentication-configuration) topic for how to configure it; Note that most Sonos and Google users have already performed this token setup.
+  * Removed `sp_user_has_web_player_credentials` extra state attribute, as Spotify Web Player Credentials are no longer supported by Spotify.
+  * Added `sp_user_has_desktop_player_auth_token` extra state attribute; Returns true if Spotify Desktop Player authorization token has been configured for the current UserProfile loginid; otherwise, False.
+  * Updated underlying user profile to set the `Product` property to `"premium"` if the Spotify Web API does not return a value for the `product` attribute from the [Get Current Users Profile](https://developer.spotify.com/personal/documentation/web-api/reference/get-current-users-profile) response.
+  * Updated underlying user profile to set the `Country` and `EMail` properties to `"unknown"` if the Spotify Web API does not return a value for these attributes from the [Get Current Users Profile](https://developer.spotify.com/personal/documentation/web-api/reference/get-current-users-profile) response.
+  * Updated underlying `SpotifyClient` class to remove logic related to using the Spotify Web Player Cookie Credentials (e.g. old SP_DC / SP_KEY processing).  Spotify removed access to Spotify Web Player Credentials functionality as of 2025/05/12, so they have not been used in awhile (dead code).
+
 ###### [ 1.0.226 ] - 2026/12/01
 
   * Updated `browse_media` module to remove unsafe `pickle` library calls when serializing / deserializing Category objects.  JSON is now used instead of pickle.  Thanks to `Frenck`, `John Alexandersson` and `guccilive` for the identifying this security concern (and for the Pull Request).
