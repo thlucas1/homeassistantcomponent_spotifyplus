@@ -23,7 +23,15 @@ from homeassistant.components.media_player import MediaPlayerEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform, CONF_ID, EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
-from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady, HomeAssistantError, IntegrationError, ServiceValidationError
+from homeassistant.exceptions import (
+    ConfigEntryAuthFailed, 
+    ConfigEntryNotReady, 
+    HomeAssistantError, 
+    IntegrationError, 
+    ServiceValidationError,
+    OAuth2TokenRequestBaseError,
+    OAuth2TokenRequestReauthError,
+)
 from homeassistant.helpers import config_validation as cv, entity_registry as er
 from homeassistant.helpers.config_entry_oauth2_flow import (OAuth2Session, async_get_config_entry_implementation)
 from homeassistant.helpers.issue_registry import IssueSeverity, async_create_issue
@@ -4039,9 +4047,22 @@ async def async_setup_entry(hass:HomeAssistant, entry:ConfigEntry) -> bool:
 
                 except Exception as ex:
 
+                    # specific checks for invalid grant, as we want to avoid any `HomeAssistantError`
+                    # errors that can be raised when a token `invalid_grant` is detected. the `str(ex)` call
+                    # raises a `HomeAssistantError: async_get_hass called from the wrong thread` error.
+                    if isinstance(ex, OAuth2TokenRequestReauthError):
+                        is_invalid_grant = True
+                    elif isinstance(ex, OAuth2TokenRequestBaseError):
+                        is_invalid_grant = False        # connection / transient / other token errors
+                    else:
+                        try:
+                            is_invalid_grant = "invalid_grant" in str(ex).lower()
+                        except Exception:
+                            is_invalid_grant = False
+
                     # check for invalid grant error, as Spotify will deactivate refresh tokens
                     # after a 6 month period (starting 2026/07/20).
-                    if "invalid_grant" in str(ex).lower():
+                    if is_invalid_grant:
 
                         # trace.
                         _logsi.LogWarning("The SpotifyPlus authorization refresh token for user name \"%s\" (OAuth client id \"%s\") has expired due to Spotify regulations. Please re-authenticate to Spotify for this account via the \"Settings \\ Devices & Services\" UI, using the discovered \"SpotifyPlus Reconfigure\" option" % (reauth_account_name, reauth_client_id), colorValue=SIColors.Gold)
@@ -4099,7 +4120,7 @@ async def async_setup_entry(hass:HomeAssistant, entry:ConfigEntry) -> bool:
                         return session.config_entry.data['token']
 
                     # trace.
-                    _logsi.LogException("'%s': Component OAuth2 session token refresh exception: %s" % (entry.title, str(ex)), ex, colorValue=SIColors.Gold)
+                    _logsi.LogException("'%s': Component OAuth2 session token refresh exception" % (entry.title), ex, colorValue=SIColors.Gold)
                     raise
 
                 finally:
