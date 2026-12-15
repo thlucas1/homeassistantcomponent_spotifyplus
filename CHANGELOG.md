@@ -6,6 +6,10 @@ Change are listed in reverse chronological order (newest to oldest).
 
 <span class="changelog">
 
+###### [ 1.0.229 ] - 2026/12/14
+
+  * Updated `spotifywebapipython` package requirement to `spotifywebapipython>=1.0.304`.  
+
 ###### [ 1.0.228 ] - 2026/12/12
 
   * Updated `__init__._TokenUpdater` exception logic to avoid generating HomeAssistantError exception when a token `invalid_grant` condition is detected.
