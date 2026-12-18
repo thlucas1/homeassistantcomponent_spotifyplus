@@ -6,6 +6,12 @@ Change are listed in reverse chronological order (newest to oldest).
 
 <span class="changelog">
 
+###### [ 1.0.230 ] - 2026/12/17
+
+  * Updated `spotifywebapipython` package requirement to `spotifywebapipython>=1.0.305`.  
+  * Updated underlying `SpotifyClient.GetPlayerPlaybackStateSonos` method to only call `GetTrack` method when the current playing uri has changed from the last played uri value.  This prevents an extra call to the Spotify Web API for track information.  Also did the same for `GetEpisode` when an episode is playing.  
+  * ** IMPORTANT ** It may take some time for your quota to reset, so it may not fix the problem at first.  It still has to call GetTrack every 4 to 5 minutes (depending on song length) to the track info, and those calls will fail until your quota refills; you may even have to turn the player off overnight (oe even the next day) depending on your current quota value.
+
 ###### [ 1.0.229 ] - 2026/12/14
 
   * Updated `spotifywebapipython` package requirement to `spotifywebapipython>=1.0.304`.  
