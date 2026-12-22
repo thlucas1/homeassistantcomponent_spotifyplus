@@ -6,6 +6,10 @@ Change are listed in reverse chronological order (newest to oldest).
 
 <span class="changelog">
 
+###### [ 1.0.232 ] - 2026/12/21
+
+  * Updated `spotifywebapipython` package requirement to `spotifywebapipython>=1.0.308`. 
+
 ###### [ 1.0.231 ] - 2026/12/20
 
   * Added support for initially pairing a Spotify Soloist device.
