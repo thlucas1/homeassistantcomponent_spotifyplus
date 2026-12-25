@@ -634,7 +634,7 @@ class SpotifyPlusOptionsFlow(OptionsFlow):
 
             # log device that is currently selected.
             device_default:str = self._Options.get(CONF_OPTION_DEVICE_DEFAULT, None)
-            _logsi.LogVerbose("'%s': OptionsFlow option '%s' - SELECTED value: '%s'" % (self._name, CONF_OPTION_DEVICE_DEFAULT, device_default))
+            _logsi.LogVerbose("'%s': OptionsFlow option '%s' - value: '%s'" % (self._name, CONF_OPTION_DEVICE_DEFAULT, device_default))
 
             # if no devices, then remove device default value.
             if (device_list is None):
@@ -653,7 +653,8 @@ class SpotifyPlusOptionsFlow(OptionsFlow):
                         ): SelectSelector(
                                 SelectSelectorConfig(
                                     options=device_list or [],
-                                    mode=SelectSelectorMode.DROPDOWN
+                                    mode=SelectSelectorMode.DROPDOWN,
+                                    custom_value=True  # allow a custom value to be entered that is not part of the dropdown list
                         )
                     ),
                     vol.Optional(CONF_OPTION_SOURCE_LIST_HIDE, 

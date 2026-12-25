@@ -422,6 +422,9 @@ class SpotifyMediaPlayer(MediaPlayerEntity):
             value:str = PlayerDevice.GetIdFromSelectItem(self.data.OptionDeviceDefault)
             if (value is None):
                 value = PlayerDevice.GetNameFromSelectItem(self.data.OptionDeviceDefault)
+                if (value is None):
+                    if (self.data.OptionDeviceDefault is not None):
+                        value = self.data.OptionDeviceDefault  # just use the value as-is if not resolved.
             self.data.spotifyClient.DefaultDeviceId = value
             
             # trace.

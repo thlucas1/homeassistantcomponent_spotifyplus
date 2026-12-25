@@ -19,5 +19,5 @@
     "smartinspectpython>=3.0.38",
     "spotifywebapipython>=1.0.310"
   ],
-  "version": "1.0.234"
+  "version": "1.0.235"
 }
