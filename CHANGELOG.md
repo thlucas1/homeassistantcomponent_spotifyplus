@@ -6,6 +6,10 @@ Change are listed in reverse chronological order (newest to oldest).
 
 <span class="changelog">
 
+###### [ 1.0.234 ] - 2026/12/24
+
+  * Updated `spotifywebapipython` package requirement to `spotifywebapipython>=1.0.310`. 
+
 ###### [ 1.0.233 ] - 2026/12/23
 
   * Updated `spotifywebapipython` package requirement to `spotifywebapipython>=1.0.309`. 
