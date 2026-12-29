@@ -247,6 +247,8 @@ SERVICE_MEDIAPLAYER_TURN_ON = 'turn_on'
 # -----------------------------------------------------------------------------------
 # Custom Service Schemas - non-Spotify Web API related.
 # -----------------------------------------------------------------------------------
+SERVICE_CLEAR_SPOTIFY_CONFIGURATION_CACHE = 'clear_spotify_configuration_cache'
+SERVICE_CLEAR_SPOTIFY_OBJECT_CACHE = 'clear_spotify_object_cache'
 SERVICE_LIST_APPLICATION_CREDENTIAL_MAPPPINGS = 'list_application_credential_mappings'
 SERVICE_TEST_TOKEN_EXPIRE = 'test_token_expire'
 

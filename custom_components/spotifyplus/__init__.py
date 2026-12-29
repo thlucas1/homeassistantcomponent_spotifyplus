@@ -155,6 +155,7 @@ from .const import (
     SERVICE_SPOTIFY_ZEROCONF_DEVICE_GETINFO,
     SERVICE_SPOTIFY_ZEROCONF_DISCOVER_DEVICES, 
     SERVICE_VOLUME_SET_STEP,
+    SERVICE_CLEAR_SPOTIFY_OBJECT_CACHE,
     SERVICE_LIST_APPLICATION_CREDENTIAL_MAPPPINGS,
     SERVICE_TEST_TOKEN_EXPIRE,
     TOKEN_EXPIRE_REASON,
@@ -1269,6 +1270,12 @@ SERVICE_VOLUME_SET_STEP_SCHEMA = vol.Schema(
 # -----------------------------------------------------------------------------------
 # Custom Service Schemas - non-Spotify Web API related.
 # -----------------------------------------------------------------------------------
+SERVICE_CLEAR_SPOTIFY_OBJECT_CACHE_SCHEMA = vol.Schema(
+    {
+        vol.Required("entity_id"): cv.entity_id,
+    }
+)
+
 SERVICE_LIST_APPLICATION_CREDENTIAL_MAPPPINGS_SCHEMA = vol.Schema(
     {
         vol.Optional("filter_domain"): cv.string,
@@ -1733,6 +1740,12 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                     ids = service.data.get("ids")
                     _logsi.LogVerbose(STAppMessages.MSG_SERVICE_EXECUTE % (service.service, entity.name))
                     await hass.async_add_executor_job(entity.service_spotify_unfollow_users, ids)
+
+                elif service.service == SERVICE_CLEAR_SPOTIFY_OBJECT_CACHE:
+
+                    # clear Spotify object cache.
+                    _logsi.LogVerbose(STAppMessages.MSG_SERVICE_EXECUTE % (service.service, entity.name))
+                    await hass.async_add_executor_job(entity.service_clear_spotify_object_cache)
 
                 elif service.service == SERVICE_TEST_TOKEN_EXPIRE:
 
@@ -3855,6 +3868,15 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             SERVICE_VOLUME_SET_STEP,
             service_handle_spotify_command,
             schema=SERVICE_VOLUME_SET_STEP_SCHEMA,
+            supports_response=SupportsResponse.NONE,
+        )
+
+        _logsi.LogObject(SILevel.Verbose, STAppMessages.MSG_SERVICE_REQUEST_REGISTER % SERVICE_CLEAR_SPOTIFY_OBJECT_CACHE, SERVICE_CLEAR_SPOTIFY_OBJECT_CACHE_SCHEMA)
+        hass.services.async_register(
+            DOMAIN,
+            SERVICE_CLEAR_SPOTIFY_OBJECT_CACHE,
+            service_handle_spotify_command,
+            schema=SERVICE_CLEAR_SPOTIFY_OBJECT_CACHE_SCHEMA,
             supports_response=SupportsResponse.NONE,
         )
 

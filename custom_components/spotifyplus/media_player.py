@@ -9354,6 +9354,37 @@ class SpotifyMediaPlayer(MediaPlayerEntity):
             _logsi.LeaveMethod(SILevel.Debug, apiMethodName)
 
 
+    def service_clear_spotify_object_cache(
+            self, 
+            ) -> None:
+        """
+        Clears the Spotify object cache data.
+        """
+        apiMethodName:str = 'service_clear_spotify_object_cache'
+        apiMethodParms:SIMethodParmListContext = None
+
+        try:
+
+            # trace.
+            apiMethodParms = _logsi.EnterMethodParmList(SILevel.Debug, apiMethodName)
+            _logsi.LogMethodParmList(SILevel.Verbose, "Clear Spotify Object Cache Service", apiMethodParms)
+
+            # clear cache.
+            self.data.spotifyClient.ClearSpotifyObjectCache()
+
+        # the following exceptions have already been logged, so we just need to
+        # pass them back to HA for display in the log (or service UI).
+        except SpotifyApiError as ex:
+            raise ServiceValidationError(ex.Message)
+        except SpotifyWebApiError as ex:
+            raise ServiceValidationError(ex.Message)
+        
+        finally:
+        
+            # trace.
+            _logsi.LeaveMethod(SILevel.Debug, apiMethodName)
+
+
     def service_test_token_expire(
             self, 
             reason:int=0, 

@@ -6,6 +6,11 @@ Change are listed in reverse chronological order (newest to oldest).
 
 <span class="changelog">
 
+###### [ 1.0.236 ] - 2026/12/29
+
+  * Updated `spotifywebapipython` package requirement to `spotifywebapipython>=1.0.311`. 
+  * Added service `clear_spotify_object_cache` to clear internal memory cache of spotify catalog objects.
+
 ###### [ 1.0.235 ] - 2026/12/25
 
   * Updated config flow options to allow freeform text to be entered for the default device id configuration options.  This is in support of devices that frequently change their device id, so that a device name (non-changing value) can be specified.
