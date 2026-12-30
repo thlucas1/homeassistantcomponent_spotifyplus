@@ -6,6 +6,12 @@ Change are listed in reverse chronological order (newest to oldest).
 
 <span class="changelog">
 
+###### [ 1.0.237 ] - 2026/12/29
+
+  * Updated `spotifywebapipython` package requirement to `spotifywebapipython>=1.0.312`. 
+  * Corrected logic in `async_setup_entry` method's `_TokenUpdater` sub-method to prevent `KeyError` exceptions upon HA startup when the Spotify auth token is stale and tries to refresh.  The `_TokenUpdater` logic was being invoked before entry setup was complete.
+  * Updated `async_setup` method to include the initialization of the shared data area (e.g. `hass.data.setdefault(DOMAIN, {})`).
+
 ###### [ 1.0.236 ] - 2026/12/29
 
   * Updated `spotifywebapipython` package requirement to `spotifywebapipython>=1.0.311`. 

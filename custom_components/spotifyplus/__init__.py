@@ -167,6 +167,8 @@ __all__ = [
 
 _LOGGER = logging.getLogger(__name__)
 
+ENTRY_SETUP_COMPLETE:str = "entry_setup_complete"
+ENTRY_UNSUBSCRIBE_EVENT_HA_STOP:str = "unsubscribe_event_ha_stop"
 TOKEN_STATUS:str = 'token_status'
 TOKEN_STATUS_ACCOUNT_NAME:str = 'token_account_name'
 TOKEN_STATUS_CLIENT_ID:str = 'token_client_id'
@@ -1411,6 +1413,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
         # storage directory path.
         storage_dir = hass.config.path(".storage")
+
+        # initialize shared integration data.
+        hass.data.setdefault(DOMAIN, {})
 
         async def service_handle_spotify_command(service: ServiceCall) -> None:
             """
@@ -2774,7 +2779,6 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                     if filter_credentials_only and (credential == {}):
                         continue
                     results.setdefault(domain, []).append({
-                    #results.setdefault(domain, {
                         "id": id_value,
                         "entity_id": entity_id,
                         "unique_id": ent.get("unique_id"),
@@ -2874,10 +2878,10 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             # search all MediaPlayerEntity instances for the specified entity_id.
             # if found, then return the MediaPlayerEntity instance.
             player:MediaPlayerEntity = None
-            data:InstanceDataSpotifyPlus = None
-            for data in hass.data[DOMAIN].values():
-                if data.media_player.entity_id == entity_id:
-                    player = data.media_player
+            instanceData:InstanceDataSpotifyPlus = None
+            for instanceData in hass.data[DOMAIN].values():
+                if instanceData.media_player.entity_id == entity_id:
+                    player = instanceData.media_player
                     break
 
             # did we resolve it? if not, then log a message.
@@ -3937,6 +3941,11 @@ async def async_setup_entry(hass:HomeAssistant, entry:ConfigEntry) -> bool:
 
         spotifyClient:SpotifyClient = None
 
+        # create runtime_data dictionary for this service instance.
+        runtime_data:dict = {
+            ENTRY_SETUP_COMPLETE: False,            
+        }
+
         # get OAuth2 implementation and create an OAuth2 session.
         implementation = await async_get_config_entry_implementation(hass, entry)
         _logsi.LogObject(SILevel.Verbose, "'%s': Component async_setup_entry OAuth2 implementation object" % entry.title, implementation)
@@ -3947,6 +3956,26 @@ async def async_setup_entry(hass:HomeAssistant, entry:ConfigEntry) -> bool:
         _logsi.LogDictionary(SILevel.Verbose, "'%s': Component async_setup_entry OAuth2 session.token (dictionary)" % entry.title, session.token, prettyPrint=True)
         _logsi.LogVerbose("'%s': Component async_setup_entry is calling async_ensure_token_valid to ensure OAuth2 session is fully-established" % entry.title)
         await session.async_ensure_token_valid()
+
+        # create media player entity platform instance data; we will set SpotifyClient instance later.
+        _logsi.LogVerbose("'%s': Component async_setup_entry is creating the media player platform instance data object" % entry.title)
+        instance_data = InstanceDataSpotifyPlus(
+            session=session,
+            spotifyClient=None,
+            media_player=None,
+            options=entry.options,
+            tokenUpdater_lock=TOKENUPDATER_LOCK,
+            runtime_data=runtime_data,
+        )
+
+        # store instance data BEFORE creating SpotifyClient.
+        hass.data[DOMAIN][entry.entry_id] = instance_data
+        _logsi.LogObject(SILevel.Verbose, "'%s': Component async_setup_entry media player platform instance data object" % entry.title, hass.data[DOMAIN][entry.entry_id])
+
+        # ensure authentication token scopes have not changed.
+        if not set(session.token["scope"].split(" ")).issuperset(SPOTIFY_SCOPES):
+            _logsi.LogWarning("'%s': Spotify authentication token scopes have changed; user needs to re-authenticate their application credentials" % (entry.title), colorValue=SIColors.Tan)
+            raise ConfigEntryAuthFailed
            
         # -----------------------------------------------------------------------------------
         # Define OAuth2 Session Token Updater.
@@ -3980,7 +4009,7 @@ async def async_setup_entry(hass:HomeAssistant, entry:ConfigEntry) -> bool:
                 try:
 
                     # trace.
-                    _logsi.EnterMethod(SILevel.Debug)
+                    _logsi.EnterMethod(SILevel.Debug, colorValue=SIColors.Gold)
                     _logsi.LogVerbose("'%s': Component OAuth2 session token is either expired, not valid, or just refreshed by another HA worker thread; starting token refresh processing" % entry.title, colorValue=SIColors.Gold)
 
                     # note that we do NOT use the `async_ensure_token_valid` method here, as it may
@@ -4004,14 +4033,22 @@ async def async_setup_entry(hass:HomeAssistant, entry:ConfigEntry) -> bool:
                     _logsi.LogObject(SILevel.Debug, "'%s': Component OAuth2 implementation object" % entry.title, implementation, colorValue=SIColors.Gold)
                     _logsi.LogDictionary(SILevel.Verbose, "'%s': Component OAuth2 session.token (pre-update, dictionary)" % entry.title, session.token, prettyPrint=True, colorValue=SIColors.Gold)
 
-                    # address configuration instance data area.
-                    data:InstanceDataSpotifyPlus = hass.data[DOMAIN].get(entry.entry_id, None)
-                    _logsi.LogDictionary(SILevel.Verbose, "'%s': Component runtime_data (dictionary)" % entry.title, data.runtime_data, prettyPrint=True, colorValue=SIColors.Gold)
+                    # address component instance data area.
+                    instanceData:InstanceDataSpotifyPlus = hass.data.get(DOMAIN, {}).get(entry.entry_id, None)
+                    if (instanceData is None):
+                        raise Exception("'%s': Token refresh failed: component instance data area `InstanceDataSpotifyPlus` not initialized!" % entry.title)
+
+                    # is entry setup complete? if not, then log a warning and return the expired session token.
+                    if (not instanceData.runtime_data.get(ENTRY_SETUP_COMPLETE, False)):
+                        _logsi.LogWarning("'%s': TokenUpdater called before async_setup_entry completed; token update may fail" % entry.title, colorValue=SIColors.Gold)
+
+                    # trace.
+                    _logsi.LogDictionary(SILevel.Verbose, "'%s': Component runtime_data (dictionary)" % entry.title, instanceData.runtime_data, prettyPrint=True, colorValue=SIColors.Gold)
 
                     # get token reauthentication details.
                     reauth_account_name = implementation.name
                     reauth_client_id = (implementation.domain or "").replace(DOMAIN + "_","")
-                    reauth_token_expire_reason = data.runtime_data.pop(TOKEN_EXPIRE_REASON, None)
+                    reauth_token_expire_reason = instanceData.runtime_data.pop(TOKEN_EXPIRE_REASON, None)
                     _logsi.LogVerbose("'%s': Token refresh summary: AccountName=%s, ClientId=%s, ExpireReason=%s" % (entry.title, reauth_account_name, reauth_client_id, reauth_token_expire_reason), colorValue=SIColors.Gold)
 
                     # create token object from token dictionary, to make expiration checks easier.
@@ -4043,7 +4080,7 @@ async def async_setup_entry(hass:HomeAssistant, entry:ConfigEntry) -> bool:
                     ).result()
 
                     # store token event details in our runtime data area.
-                    data.runtime_data[TOKEN_STATUS] = TOKEN_STATUS_REFRESH_EVENT
+                    instanceData.runtime_data[TOKEN_STATUS] = TOKEN_STATUS_REFRESH_EVENT
 
                     # update token value in configuration entry data.
                     # updating a config entry must be done in the event loop thread, as there is no sync API to update config entries!
@@ -4130,10 +4167,10 @@ async def async_setup_entry(hass:HomeAssistant, entry:ConfigEntry) -> bool:
 
                         # # address configuration instance data area.
                         # # store token event details in our runtime data area.
-                        # data:InstanceDataSpotifyPlus = hass.data[DOMAIN].get(entry.entry_id)
-                        # data.runtime_data[TOKEN_STATUS] = TOKEN_STATUS_REAUTH_EVENT
-                        # data.runtime_data[TOKEN_STATUS_ACCOUNT_NAME] = reauth_account_name
-                        # data.runtime_data[TOKEN_STATUS_CLIENT_ID] = reauth_client_id
+                        # instanceData:InstanceDataSpotifyPlus = hass.data[DOMAIN].get(entry.entry_id)
+                        # instanceData.runtime_data[TOKEN_STATUS] = TOKEN_STATUS_REAUTH_EVENT
+                        # instanceData.runtime_data[TOKEN_STATUS_ACCOUNT_NAME] = reauth_account_name
+                        # instanceData.runtime_data[TOKEN_STATUS_CLIENT_ID] = reauth_client_id
 
                         # )
                 
@@ -4148,7 +4185,7 @@ async def async_setup_entry(hass:HomeAssistant, entry:ConfigEntry) -> bool:
                 finally:
 
                     # trace.
-                    _logsi.LeaveMethod(SILevel.Debug)
+                    _logsi.LeaveMethod(SILevel.Debug, colorValue=SIColors.Gold)
 
             # trace.
             _logsi.LogVerbose("'%s': TOKENUPDATER_LOCK is RESET for method _TokenUpdater" % entry.title, colorValue=SIColors.Gold)
@@ -4183,6 +4220,9 @@ async def async_setup_entry(hass:HomeAssistant, entry:ConfigEntry) -> bool:
         )       
         _logsi.LogObject(SILevel.Verbose, "'%s': Component async_setup_entry spotifyClient object" % entry.title, spotifyClient)
 
+        # update instance data with the initialized SpotifyClient instance.
+        instance_data.spotifyClient = spotifyClient
+
         # set spotify web api python token authorization from HA-managed OAuth2 session token.
         tokenProfileId:str = entry.data.get(CONF_ID)
         _logsi.LogVerbose("'%s': Component async_setup_entry is setting SpotifyClient AuthToken from OAuth2 session token" % entry.title)
@@ -4196,9 +4236,6 @@ async def async_setup_entry(hass:HomeAssistant, entry:ConfigEntry) -> bool:
         # trace.
         _logsi.LogObject(SILevel.Verbose, "'%s': Component async_setup_entry spotifyClient object (with AuthToken)" % entry.title, spotifyClient)
         _logsi.LogObject(SILevel.Verbose, "'%s': Component async_setup_entry Spotify UserProfile object" % entry.title, spotifyClient.UserProfile)
-
-        # create runtime_data dictionary.
-        runtime_data:dict = {}
 
         # -----------------------------------------------------------------------------------
         # Method called when Home Assistant STOP event is detected.
@@ -4223,25 +4260,7 @@ async def async_setup_entry(hass:HomeAssistant, entry:ConfigEntry) -> bool:
         # if the `async_unload_entry` method is called (on integration reload). 
         _logsi.LogVerbose("'%s': Component async_setup_entry is registering handle_ha_stop_event task" % entry.title)
         unsubscribe_event_ha_stop = hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, handle_ha_stop_event)
-        runtime_data["unsubscribe_event_ha_stop"] = unsubscribe_event_ha_stop
-
-        # create media player entity platform instance data.
-        _logsi.LogVerbose("'%s': Component async_setup_entry is creating the media player platform instance data object" % entry.title)
-        hass.data.setdefault(DOMAIN, {})
-        hass.data[DOMAIN][entry.entry_id] = InstanceDataSpotifyPlus(
-            session=session,
-            spotifyClient=spotifyClient,
-            media_player=None,
-            options=entry.options,
-            tokenUpdater_lock=TOKENUPDATER_LOCK,
-            runtime_data=runtime_data,
-        )
-        _logsi.LogObject(SILevel.Verbose, "'%s': Component async_setup_entry media player platform instance data object" % entry.title, hass.data[DOMAIN][entry.entry_id])
-
-        # ensure authentication token scopes have not changed.
-        if not set(session.token["scope"].split(" ")).issuperset(SPOTIFY_SCOPES):
-            _logsi.LogWarning("'%s': Spotify authentication token scopes have changed; user needs to re-authenticate their application credentials" % (entry.title), colorValue=SIColors.Tan)
-            raise ConfigEntryAuthFailed
+        runtime_data[ENTRY_UNSUBSCRIBE_EVENT_HA_STOP] = unsubscribe_event_ha_stop
 
         # TEST TODO - force application credentials to re-authenticate for the specified test account.
         # leave the following comments in here, in case you need to application credential re-authorization logic.
@@ -4277,6 +4296,9 @@ async def async_setup_entry(hass:HomeAssistant, entry:ConfigEntry) -> bool:
         entry.async_on_unload(listenerRemovePtr)
         _logsi.LogArray(SILevel.Verbose, "'%s': Component update listener auto-unregister method has been added to on_unload event handlers array (%d array items)" % (entry.title, len(entry._on_unload)), entry._on_unload)
 
+        # indicate entry setup has completed.
+        runtime_data[ENTRY_SETUP_COMPLETE] = True
+
         # trace.
         _logsi.LogVerbose("'%s': Component async_setup_entry is complete" % entry.title)
 
@@ -4291,10 +4313,16 @@ async def async_setup_entry(hass:HomeAssistant, entry:ConfigEntry) -> bool:
         
         # trace.
         _logsi.LogException("'%s': Component async_setup_entry exception" % entry.title, ex, logToSystemLogger=False)
-        
-        # reset storage.
-        spotifyClient = None
-        
+
+        # if a SpotifyClient object was created, then clean it up since we failed.
+        # dispose of SpotifyClient resources (stops directory task, unwires events, etc).
+        instanceData:InstanceDataSpotifyPlus = hass.data.get(DOMAIN, {}).get(entry.entry_id)
+        await _async_cleanup_instance_data(hass, entry, instanceData)
+       
+        # preserve Home Assistant exception types.
+        if isinstance(ex, (ConfigEntryAuthFailed, ConfigEntryNotReady)):
+            raise
+
         # inform HA that the configuration is not ready.
         raise ConfigEntryNotReady from ex
 
@@ -4302,6 +4330,54 @@ async def async_setup_entry(hass:HomeAssistant, entry:ConfigEntry) -> bool:
 
         # trace.
         _logsi.LeaveMethod(SILevel.Debug)
+
+
+async def _async_cleanup_instance_data(
+    hass,
+    entry,
+    data:InstanceDataSpotifyPlus
+) -> None:
+    """
+    Cleans up configuration entry data areas, and disposes of various objects and
+    event handlers that were created in `async_setup_entry` method.
+
+    Args:
+        hass (HomeAssistant):
+            HomeAssistant instance.
+        entry (ConfigEntry):
+            HomeAssistant configuration entry object.
+        data (InstanceDataSpotifyPlus):
+            Component instance data.
+
+    This method is called when a configuration entry is to be removed. The class
+    needs to unload itself, and remove any callbacks.  This can happen in both the
+    `async_setup_entry` during an exception, as well as in `async_unload_entry`
+    when the entry is being unloaded normally.
+    """
+    # if no component data then we are done!
+    if data is None:
+        return
+
+    # dispose of SpotifyClient resources (stops directory task, unwires events, etc).
+    if data.spotifyClient is not None:
+
+        # dispose of the spotifyClient object.
+        _logsi.LogVerbose("'%s': Disposing the SpotifyClient object" % entry.title)
+
+        try:
+            await hass.async_add_executor_job(data.spotifyClient.Dispose)
+        except Exception as ex:
+            _logsi.LogException("'%s': SpotifyClient disposal failed" % entry.title, ex)
+        finally:
+            data.spotifyClient = None
+
+    # if we tied into the HA stop event, cancel it since we are handling it here.
+    # if we don't cancel it, it will try to Dispose again in the HA stop event!
+    unsubscribe_event_ha_stop = data.runtime_data.get(ENTRY_UNSUBSCRIBE_EVENT_HA_STOP)
+    if unsubscribe_event_ha_stop:
+        _logsi.LogVerbose("'%s': Component async_unload_entry is deregistering handle_ha_stop_event task" % entry.title)
+        unsubscribe_event_ha_stop()
+        data.runtime_data[ENTRY_UNSUBSCRIBE_EVENT_HA_STOP] = None
 
 
 async def async_unload_entry(hass:HomeAssistant, entry:ConfigEntry) -> bool:
@@ -4342,25 +4418,11 @@ async def async_unload_entry(hass:HomeAssistant, entry:ConfigEntry) -> bool:
 
             # remove instance data from domain.
             _logsi.LogVerbose("'%s': Component async_unload_entry is removing our device instance data from the domain" % entry.title)
-            data:InstanceDataSpotifyPlus = hass.data[DOMAIN].pop(entry.entry_id)
-            _logsi.LogObject(SILevel.Verbose, "'%s': Component async_unload_entry unloaded configuration entry instance data" % entry.title, data)
+            instanceData:InstanceDataSpotifyPlus = hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
+            _logsi.LogObject(SILevel.Verbose, "'%s': Component async_unload_entry unloaded configuration entry instance data" % entry.title, instanceData)
 
             # dispose of SpotifyClient resources (stops directory task, unwires events, etc).
-            if (data is not None):
-                if (data.spotifyClient is not None):
-
-                    # dispose of the spotifyClient object.
-                    _logsi.LogVerbose("'%s': Component async_unload_entry is disposing the SpotifyClient object" % entry.title)
-                    await hass.async_add_executor_job(
-                        data.spotifyClient.Dispose
-                    )
-
-                    # if we tied into the HA stop event, then cancel it since we are handling it here.
-                    # if we don't cancel it here, then it will try to Dispose again in the HA stop event!
-                    unsubscribe_event_ha_stop = data.runtime_data.get("unsubscribe_event_ha_stop")
-                    if unsubscribe_event_ha_stop:
-                        _logsi.LogVerbose("'%s': Component async_unload_entry is deregistering handle_ha_stop_event task" % entry.title)
-                        unsubscribe_event_ha_stop()
+            await _async_cleanup_instance_data(hass, entry, instanceData)
 
             # a quick check to make sure all update listeners were removed (see method doc notes above).
             if len(entry.update_listeners) > 0:
@@ -4460,11 +4522,11 @@ async def options_update_listener(hass:HomeAssistant, entry:ConfigEntry) -> None
                 _logsi.LogDictionary(SILevel.Verbose, "'%s': Component options_update_listener token data" % entry.title, token)
 
             # address configuration instance data area.
-            data:InstanceDataSpotifyPlus = hass.data[DOMAIN].get(entry.entry_id, None)
-            _logsi.LogDictionary(SILevel.Verbose, "'%s': Component options_update_listener runtime_data (dictionary)" % entry.title, data.runtime_data, prettyPrint=True)
+            instanceData:InstanceDataSpotifyPlus = hass.data[DOMAIN].get(entry.entry_id, None)
+            _logsi.LogDictionary(SILevel.Verbose, "'%s': Component options_update_listener runtime_data (dictionary)" % entry.title, instanceData.runtime_data, prettyPrint=True)
 
             # process the current token status.
-            status:str = data.runtime_data.pop(TOKEN_STATUS, None)
+            status:str = instanceData.runtime_data.pop(TOKEN_STATUS, None)
 
             if (status == TOKEN_STATUS_REFRESH_EVENT):
                 # token refresh detected; indicate configuration should not be reloaded, and remove
