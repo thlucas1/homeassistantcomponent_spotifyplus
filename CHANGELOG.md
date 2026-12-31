@@ -6,6 +6,11 @@ Change are listed in reverse chronological order (newest to oldest).
 
 <span class="changelog">
 
+###### [ 1.0.238 ] - 2026/12/31
+
+  * Updated `spotifywebapipython` package requirement to `spotifywebapipython>=1.0.313`. 
+  * Merged Pull Request 272; Show the alias name as source.
+
 ###### [ 1.0.237 ] - 2026/12/29
 
   * Updated `spotifywebapipython` package requirement to `spotifywebapipython>=1.0.312`. 
