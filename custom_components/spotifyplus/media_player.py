@@ -338,6 +338,8 @@ class SpotifyMediaPlayer(MediaPlayerEntity):
             self._isInUpdateEvent:bool = False
             self._source_at_poweroff:str = None
             self._source_at_poweron:str = None
+            self._sourceAliasDeviceId:str = None
+            self._sourceAliasName:str = None
             self._volume_level_saved:float = None
             self._playerState:PlayerPlayState = PlayerPlayState()
             self._spotifyConnectDevice:SpotifyConnectDevice = None
@@ -443,6 +445,13 @@ class SpotifyMediaPlayer(MediaPlayerEntity):
             _logsi.LeaveMethod(SILevel.Debug)
 
 
+    def _GetDisplayName(self, value:str) -> str:
+        """ Returns the alias name if value is the id of the last active alias device; otherwise, value. """
+        if (value is not None) and (value == self._sourceAliasDeviceId):
+            return self._sourceAliasName or value
+        return value
+
+
     @property
     def extra_state_attributes(self) -> dict:
         """ Return entity specific state attributes. """
@@ -479,7 +488,7 @@ class SpotifyMediaPlayer(MediaPlayerEntity):
         if self._playerState is not None:
             if self._playerState.Device is not None:
                 attributes[ATTR_SPOTIFYPLUS_DEVICE_ID] = self._playerState.Device.Id
-                attributes[ATTR_SPOTIFYPLUS_DEVICE_NAME] = self._playerState.Device.Name
+                attributes[ATTR_SPOTIFYPLUS_DEVICE_NAME] = self._GetDisplayName(self._playerState.Device.Name)
                 attributes[ATTR_SPOTIFYPLUS_DEVICE_MUSIC_SOURCE] = self._playerState.DeviceMusicSource
             if self._playerState.Context is not None:
                 attributes[ATTR_SPOTIFYPLUS_CONTEXT_URI] = self._playerState.Context.Uri
@@ -661,7 +670,7 @@ class SpotifyMediaPlayer(MediaPlayerEntity):
     @property
     def source(self) -> str | None:
         """ Return the current playback device. """
-        return self._attr_source
+        return self._GetDisplayName(self._attr_source)
 
 
     @property
@@ -1462,6 +1471,14 @@ class SpotifyMediaPlayer(MediaPlayerEntity):
             if playerPlayState.Device is not None:
                 device = playerPlayState.Device
                 self._attr_volume_level = float(device.VolumePercent / 100)
+
+                # the Spotify Web API can return the device id as the name if the device uses aliases;
+                # keep the id in `_attr_source` (it is used to target commands), and save the alias for display.
+                if (device.Id is not None) and (device.Name == device.Id):
+                    scDevice:SpotifyConnectDevice = self.data.spotifyClient.SpotifyConnectDirectory.GetDevices().GetDeviceById(device.Id)
+                    if (scDevice is not None) and (scDevice.DeviceInfo.HasAliases):
+                        self._sourceAliasDeviceId = device.Id
+                        self._sourceAliasName = scDevice.DeviceInfo.RemoteNameOrAlias
                 
                 if (self._attr_source is None):
                     
